@@ -137,14 +137,13 @@ func TestChatFsToolsEndToEnd(t *testing.T) {
 	if len(toolMsgs) != 1 || !strings.Contains(toolMsgs[0]["content"].(string), "bytes_written") {
 		t.Errorf("round-2 tool replay = %+v", toolMsgs)
 	}
-	// The share answer replays with the artifact PATH — the model keeps a
-	// usable handle on what it delivered.
+	// The model receives only an acknowledgement; the browser has the card metadata.
 	toolMsgs = payloadRole(t, script.roundBody(2), "tool")
 	if len(toolMsgs) != 2 {
 		t.Fatalf("round-3 tool replay = %+v", toolMsgs)
 	}
-	if !strings.Contains(toJSON(t, toolMsgs), "artifacts/report.md") {
-		t.Errorf("round-3 replay missing artifact path: %+v", toolMsgs)
+	if toolMsgs[1]["content"] != `{"shared":true}` {
+		t.Errorf("share result must contain only acknowledgement: %+v", toolMsgs[1])
 	}
 }
 

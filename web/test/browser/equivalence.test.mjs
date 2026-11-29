@@ -1128,3 +1128,49 @@ test("phone long press offers pin and unpin while retaining the pin indicator", 
   await page.waitForFunction(id=>!document.querySelector(`.conv-item[data-id="${id}"]`)?.classList.contains("pinned"),id);
  } finally {await ctx.close();}
 });
+
+for (const mode of ["useful", "all"]) {
+  test(`file sharing in ${mode} mode keeps downloads and the expected status cards`, { timeout: 120_000 }, async () => {
+    const sharingApp = await startApp(llm.url, { repoRoot, binPath, toolCards: mode });
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    try {
+      await registerAndOpen(page, sharingApp.base, `share${++userSeq}@example.io`);
+      llm.queueScripts(
+        toolScript("write_report", "fs_write", { path: "work/report.txt", content: "Report contents" }),
+        toolScript("share_report", "files_share", { path: "work/report.txt", note: "Your report" }),
+        textScript("Ready."),
+      );
+      await sendChat(page, "write and share a report");
+      await waitIdle(page);
+      const check = async () => {
+        assert.equal(await page.locator(".artifact-dl").count(), 1);
+        assert.equal(await page.locator(".artifact-name").textContent(), "report.txt");
+        assert.match(await page.locator(".artifact-sub").textContent(), /Your report/);
+        assert.equal(await page.locator('.tool-card').filter({ has: page.locator('.tool-name', { hasText: /^files_share$/ }) }).count(), mode === "all" ? 1 : 0);
+        const href = await page.locator(".artifact-dl").getAttribute("href");
+        const download = await page.request.get(new URL(href, sharingApp.base).href);
+        assert.equal(download.status(), 200);
+        assert.equal(await download.text(), "Report contents");
+      };
+      await check();
+      await reloadAndWait(page);
+      await check();
+      if (mode === "useful") {
+        llm.queueScripts(
+          toolScript("share_missing", "files_share", { path: "work/missing.txt" }),
+          textScript("The file was missing."),
+        );
+        await sendChat(page, "share the missing file");
+        await waitIdle(page);
+        assert.equal(await page.locator('.tool-card.st-error').count(), 1);
+        await reloadAndWait(page);
+        assert.equal(await page.locator('.tool-card.st-error').count(), 1);
+        assert.equal(await page.locator('.artifact-dl').count(), 1);
+      }
+    } finally {
+      await ctx.close();
+      await sharingApp.stop();
+    }
+  });
+}

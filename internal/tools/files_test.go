@@ -432,8 +432,11 @@ func TestFsDelete(t *testing.T) {
 
 // --- files_share: copy-into-artifacts semantics -----------------------------
 
-func shareAudit(t *testing.T, res Result) (path, name, url, note string, bytes int64) {
+func shareCard(t *testing.T, res Result) (path, name, url, note string, bytes int64) {
 	t.Helper()
+	if !res.StatusOnly {
+		t.Error("successful share must hide its generic card in useful mode")
+	}
 	var a struct {
 		Path  string `json:"path"`
 		Name  string `json:"name"`
@@ -441,8 +444,21 @@ func shareAudit(t *testing.T, res Result) (path, name, url, note string, bytes i
 		URL   string `json:"url"`
 		Note  string `json:"note"`
 	}
-	if err := json.Unmarshal([]byte(res.Content), &a); err != nil {
-		t.Fatalf("audit JSON unparsable: %v (%s)", err, res.Content)
+	if res.Content != `{"shared":true}` {
+		t.Fatalf("model result = %s, want acknowledgement only", res.Content)
+	}
+	data, err := json.Marshal(res.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var card struct {
+		File json.RawMessage `json:"file"`
+	}
+	if err := json.Unmarshal(data, &card); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(card.File, &a); err != nil {
+		t.Fatal(err)
 	}
 	return a.Path, a.Name, a.URL, a.Note, a.Bytes
 }
@@ -470,13 +486,13 @@ func TestFilesShareCopiesIntoArtifacts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("files_share: %v", err)
 	}
-	// The audit JSON alone must reproduce the UI card (§10.2): path, name,
+	// The browser card retains path, name,
 	// bytes, url, note — and the path must live in artifacts/.
-	dst, name, url, note, bytes := shareAudit(t, res)
+	dst, name, url, note, bytes := shareCard(t, res)
 	if dst != "artifacts/report.md" || name != "report.md" || bytes != 12 ||
 		note != "your summary" ||
 		url != "/api/v1/files/download?path=artifacts%2Freport.md" {
-		t.Fatalf("audit payload = %s", res.Content)
+		t.Fatalf("card payload = %+v", res.Data)
 	}
 	cp, err := os.ReadFile(filepath.Join(root, toolUser, "artifacts/report.md"))
 	if err != nil || string(cp) != "# report\n42\n" {
@@ -503,7 +519,7 @@ func TestFilesShareCopiesIntoArtifacts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("re-share: %v", err)
 	}
-	dst2, _, _, _, _ := shareAudit(t, res2)
+	dst2, _, _, _, _ := shareCard(t, res2)
 	if dst2 != "artifacts/report (1).md" {
 		t.Fatalf("re-share landed at %q, want bumped name", dst2)
 	}
@@ -517,7 +533,7 @@ func TestFilesShareCopiesIntoArtifacts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("share artifacts file: %v", err)
 	}
-	dst3, _, _, _, _ := shareAudit(t, res3)
+	dst3, _, _, _, _ := shareCard(t, res3)
 	if dst3 != "artifacts/report.md" {
 		t.Errorf("as-is share moved the deliverable to %q", dst3)
 	}

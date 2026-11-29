@@ -67,6 +67,10 @@ func TestRegistryStatusOnlyClassification(t *testing.T) {
 	reg := NewRegistry(nil)
 	reg.Register(stubTool{"quiet"})
 	reg.Register(richStubTool{stubTool{"rich"}})
+	reg.Register(FilesShare{})
+	if !reg.StatusOnly("files_share") {
+		t.Error("file sharing should use its download card instead of a generic success card")
+	}
 	if !reg.StatusOnly("quiet") {
 		t.Error("ordinary tool should be classified as status-only")
 	}

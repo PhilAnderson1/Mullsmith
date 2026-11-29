@@ -362,14 +362,13 @@ func (FsDelete) Execute(ctx context.Context, inv Invocation) (Result, error) {
 
 type FilesShare struct{ Files *managed.Service }
 
-func (FilesShare) Name() string      { return "files_share" }
-func (FilesShare) HasRichCard() bool { return true }
+func (FilesShare) Name() string { return "files_share" }
 
 func (FilesShare) Description() string {
 	return "Post an existing file as a download card in the chat. Files from work/ are copied into artifacts/ " +
 		"with a unique name; files already in artifacts/ are shared without copying or renewing expiry. " +
 		"Do not modify shared artifacts if earlier cards should keep their original content. " +
-		"Returns path, name, bytes, url and note."
+		"Returns shared: true on success."
 }
 
 func (FilesShare) Parameters() map[string]any {
@@ -386,12 +385,10 @@ func (FilesShare) Parameters() map[string]any {
 // shareResult keeps the model answer separate from the download-card payload.
 func shareResult(dstRel, name string, bytes int64, note string) Result {
 	url := "/api/v1/files/download?path=" + urlEncode(dstRel)
-	body, _ := json.Marshal(map[string]any{
-		"path": dstRel, "name": name, "bytes": bytes, "url": url, "note": note,
-	})
 	return Result{
-		Content: string(body),
-		Summary: fmt.Sprintf("Shared %s (%s) for download", quoteShort(name), humanBytes(bytes)),
+		Content:    `{"shared":true}`,
+		Summary:    fmt.Sprintf("Shared %s (%s) for download", quoteShort(name), humanBytes(bytes)),
+		StatusOnly: true,
 		Data: map[string]any{
 			"file": map[string]any{
 				"path": dstRel, "name": name, "bytes": bytes,
