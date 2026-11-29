@@ -31,6 +31,36 @@ endpoints:
     budget_max: 2147483647
     template_defaults:
       thinking_toggle: enable_thinking
+  halogen:
+    protocol: openai_chat
+    path: /chat/completions
+    reasoning_replay:
+      text_field: reasoning_content
+    requests:
+      'off':
+        chat_template_kwargs:
+          $template.thinking_toggle: false
+      'on':
+        chat_template_kwargs:
+          $template.thinking_toggle: true
+      effort:
+        chat_template_kwargs:
+          $template.thinking_toggle: true
+        reasoning_effort: $effort
+      budget:
+        chat_template_kwargs:
+          $template.thinking_toggle: true
+        max_thinking_tokens: $budget_tokens
+    budget_min: 1
+    effort_values:
+      - minimal
+      - low
+      - medium
+      - high
+      - xhigh
+      - max
+    template_defaults:
+      thinking_toggle: enable_thinking
   llama_cpp:
     protocol: openai_chat
     path: /chat/completions
