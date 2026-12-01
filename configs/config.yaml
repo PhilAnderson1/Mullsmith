@@ -224,7 +224,7 @@ tools:
       files_share: "auto"
       display_image: "auto"
       view_image: "auto"
-      code_run: "confirm"
+      code_run: "auto"
 
 
 # Administrator-managed Model Context Protocol servers. Remote tools use the

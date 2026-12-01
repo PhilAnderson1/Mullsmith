@@ -29,7 +29,7 @@ func (DisplayImage) Description() string {
 	return "Show an existing image inline in the chat for the user. Images from uploads/ or work/ " +
 		"are copied into artifacts/; images already there are displayed without copying or renewing expiry. " +
 		"Do not modify displayed artifacts if earlier images should remain unchanged. " +
-		"Returns displayed (artifact path) and caption."
+		"Returns displayed: true on success."
 }
 
 func (DisplayImage) Parameters() map[string]any {
@@ -97,8 +97,7 @@ func (d DisplayImage) Execute(ctx context.Context, inv Invocation) (Result, erro
 	caption := Elide(args.Caption, 300)
 	imageURL := "/api/v1/files/image?path=" + url.QueryEscape(file.Path)
 	body, _ := json.Marshal(map[string]any{
-		"displayed": file.Path,
-		"caption":   caption,
+		"displayed": true,
 	})
 	return Result{
 		Content:    string(body),

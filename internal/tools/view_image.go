@@ -109,8 +109,7 @@ func (v ViewImage) Execute(ctx context.Context, inv Invocation) (Result, error) 
 	}
 
 	body, _ := json.Marshal(map[string]any{
-		"attached": rel,
-		"note":     "Image included in the following message.",
+		"attached": true,
 	})
 	return Result{
 		Content:    string(body),

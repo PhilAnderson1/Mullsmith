@@ -83,16 +83,12 @@ func TestFsWriteReadListRoundTrip(t *testing.T) {
 	var out struct {
 		Content   string `json:"content"`
 		Truncated bool   `json:"truncated"`
-		Note      string `json:"note"`
 	}
 	if err := json.Unmarshal([]byte(res.Content), &out); err != nil {
 		t.Fatal(err)
 	}
 	if out.Content != "# Q3\nall good" || out.Truncated {
 		t.Errorf("read content = %q, trunc=%v", out.Content, out.Truncated)
-	}
-	if !strings.Contains(out.Note, "Untrusted") {
-		t.Errorf("missing untrusted-data note: %q", out.Note)
 	}
 
 	res, err = run(t, FsList{}, root, argsJSON(t, map[string]string{"path": "artifacts/reports/2026"}))

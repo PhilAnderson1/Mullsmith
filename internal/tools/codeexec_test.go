@@ -147,8 +147,8 @@ func TestCodeRunResolvesRuntimeFromConfig(t *testing.T) {
 	if payload["exit_code"].(float64) != 0 || payload["stdout"] != "hi\n" {
 		t.Errorf("payload = %v", payload)
 	}
-	if s, _ := payload["note"].(string); !strings.Contains(s, "untrusted") {
-		t.Errorf("missing untrusted-data note: %v", payload["note"])
+	if _, exists := payload["note"]; exists {
+		t.Errorf("unexpected note in result: %v", payload["note"])
 	}
 	if res.Summary != "exit 0" {
 		t.Errorf("summary = %q", res.Summary)

@@ -41,7 +41,7 @@ func TestViewImageAttachesPictureFromAnySandboxDir(t *testing.T) {
 		if res.AttachPath != rel {
 			t.Errorf("AttachPath = %q, want %q", res.AttachPath, rel)
 		}
-		if !strings.Contains(res.Content, `"`+rel+`"`) {
+		if res.Content != `{"attached":true}` {
 			t.Errorf("result content = %s", res.Content)
 		}
 	}

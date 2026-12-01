@@ -402,7 +402,7 @@ endpoint. A local model keeps that processing local; a remote provider receives 
 | `files_share` | Creates a downloadable artifact from a scratchpad file | Always available; automatic |
 | `display_image` | Displays a PNG, JPEG or WebP artifact inline in the chat | Always available; automatic |
 | `view_image` | Sends selected scratchpad images to a vision-capable model | Offered to configured vision models; automatic |
-| `code_run` | Runs configured interpreters in the execution sandbox | Disabled; confirmation when enabled |
+| `code_run` | Runs configured interpreters in the execution sandbox | Disabled; automatic when enabled |
 
 Web fetch and download block non-public network destinations. This restriction
 does not apply to the configured model/SMTP endpoints, or code execution when you
@@ -429,7 +429,7 @@ tools:
     allow_network: false
   agent:
     approval:
-      code_run: "confirm"
+      code_run: "auto"
 ```
 
 Restart Mullsmith after enabling execution. It checks that isolation and resource
@@ -470,7 +470,7 @@ rather than hiding them beneath the mount.
 ### Approvals and execution limits
 
 `tools.agent.approval` accepts `auto` (run immediately) or `confirm` (ask the user).
-For code execution and MCP functions, select **Always allow in this conversation**
+When confirmation is configured for code execution or MCP functions, select **Always allow in this conversation**
 to skip later prompts for code execution or all functions from that MCP server
 in the chat. Other MCP servers and conversations still ask separately. Remembered approvals reset when Mullsmith
 restarts. Use an optional tool's `enabled` setting to disable it; `confirm` is
@@ -481,8 +481,9 @@ successful status-only cards while retaining approvals, failures, search results
 downloads, images and other structured results. Calls remain in conversation
 history and are still supplied to the model; this setting changes presentation only.
 
-Keep deletion and code execution on `confirm` unless you deliberately want them
-to run unattended. Read the requested action: web pages and uploaded files can
+Deletion defaults to `confirm`; code execution defaults to `auto` when enabled.
+Set `code_run: "confirm"` to review scripts before execution. Scripts can modify
+or delete files in `work/` and `artifacts/`. Web pages and uploaded files can
 contain instructions intended to manipulate the model, and approval does not
 eliminate that risk.
 

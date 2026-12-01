@@ -100,8 +100,8 @@ func TestLoadMinimalAndDefaults(t *testing.T) {
 	if cfg.Tools.WebDownload.Enabled || cfg.Tools.WebDownload.MaxBytes != 1<<30 || cfg.Tools.WebDownload.Timeout != Duration(time.Minute) {
 		t.Errorf("web_download defaults = %+v", cfg.Tools.WebDownload)
 	}
-	if cfg.Tools.Agent.Approval["code_run"] != "confirm" {
-		t.Errorf("code_run approval default = %q, want confirm", cfg.Tools.Agent.Approval["code_run"])
+	if cfg.Tools.Agent.Approval["code_run"] != "auto" {
+		t.Errorf("code_run approval default = %q, want auto", cfg.Tools.Agent.Approval["code_run"])
 	}
 	if cfg.Tools.Agent.Approval["fs_delete"] != "confirm" ||
 		cfg.Tools.Agent.Approval["display_image"] != "auto" || cfg.Tools.Agent.Approval["view_image"] != "auto" {

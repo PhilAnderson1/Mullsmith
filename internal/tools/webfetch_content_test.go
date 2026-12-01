@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -76,6 +77,22 @@ func TestWebFetchHTMLDetection(t *testing.T) {
 	}
 }
 
+func TestWebFetchHTTPFailures(t *testing.T) {
+	for _, status := range []int{302, 400, 401, 403, 404, 429, 500, 503} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			client := &http.Client{Transport: egressRoundTripper(func(req *http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/pdf"}},
+					Body: io.NopCloser(strings.NewReader("error body")), Request: req}, nil
+			})}
+			res, err := NewWebFetch(client, 1024).Execute(context.Background(), Invocation{Arguments: `{"url":"https://example.com/data"}`})
+			want := fmt.Sprintf("web_fetch: HTTP %d %s", status, http.StatusText(status))
+			if err == nil || err.Error() != want || res.Content != "" {
+				t.Fatalf("result=%q error=%v, want %q", res.Content, err, want)
+			}
+		})
+	}
+}
+
 func fetchContent(t *testing.T, ct, body string) (string, error) {
 	t.Helper()
 	client := &http.Client{Transport: egressRoundTripper(func(req *http.Request) (*http.Response, error) {
@@ -85,6 +102,15 @@ func fetchContent(t *testing.T, ct, body string) (string, error) {
 	res, err := NewWebFetch(client, 64<<10).Execute(context.Background(), Invocation{Arguments: `{"url":"https://example.com/data"}`})
 	if err != nil {
 		return "", err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(res.Content), &fields); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"note", "status", "url"} {
+		if _, exists := fields[key]; exists {
+			t.Errorf("unexpected %q in successful result: %s", key, res.Content)
+		}
 	}
 	var payload struct {
 		Text string `json:"text"`

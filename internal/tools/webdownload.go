@@ -30,7 +30,7 @@ func (*WebDownload) Name() string { return "web_download" }
 
 func (*WebDownload) Description() string {
 	return "Download a public URL to a scratchpad file. " +
-		"Returns path, bytes, content_type and final url, not the file contents."
+		"Returns path, bytes and content_type, not the file contents."
 }
 
 func (*WebDownload) Parameters() map[string]any {
@@ -128,8 +128,8 @@ func (w *WebDownload) Execute(ctx context.Context, inv Invocation) (Result, erro
 		return Result{}, err
 	}
 	body, _ := json.Marshal(map[string]any{
-		"note": untrustedFileNote, "path": rel, "bytes": n,
-		"content_type": resp.Header.Get("Content-Type"), "url": resp.Request.URL.String(),
+		"path": rel, "bytes": n,
+		"content_type": resp.Header.Get("Content-Type"),
 	})
 	return Result{
 		Content: string(body),

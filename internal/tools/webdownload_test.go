@@ -53,13 +53,21 @@ func TestWebDownloadBinaryAndNoOverwrite(t *testing.T) {
 		Path        string `json:"path"`
 		Bytes       int64  `json:"bytes"`
 		ContentType string `json:"content_type"`
-		URL         string `json:"url"`
 	}
 	if err := json.Unmarshal([]byte(res.Content), &payload); err != nil {
 		t.Fatal(err)
 	}
-	if payload.Path != "work/file.bin" || payload.Bytes != int64(len(data)) || payload.ContentType != "application/octet-stream" || payload.URL != srv.URL+"/file" {
+	if payload.Path != "work/file.bin" || payload.Bytes != int64(len(data)) || payload.ContentType != "application/octet-stream" {
 		t.Fatalf("unexpected result: %s", res.Content)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(res.Content), &fields); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"note", "url"} {
+		if _, exists := fields[key]; exists {
+			t.Errorf("unexpected %q in result: %s", key, res.Content)
+		}
 	}
 	// An unrelated existing destination must survive a later download.
 	writeDirect(t, root, "work/original.bin", "original")

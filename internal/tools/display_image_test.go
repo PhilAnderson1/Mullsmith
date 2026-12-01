@@ -33,7 +33,7 @@ func TestDisplayImageSnapshotsRasterForInlinePresentation(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, toolUser, "artifacts/chart.png")); err != nil {
 		t.Fatalf("snapshot missing: %v", err)
 	}
-	if !strings.Contains(res.Content, `"displayed":"artifacts/chart.png"`) {
+	if res.Content != `{"displayed":true}` {
 		t.Errorf("model-facing result = %s", res.Content)
 	}
 }

@@ -1168,7 +1168,7 @@ func (c *Config) setDefaults() {
 	for tool, def := range map[string]string{
 		"web_search": "auto", "web_fetch": "auto", "web_download": "auto", "fs_list": "auto", "fs_read": "auto",
 		"fs_write": "auto", "fs_delete": "confirm", "files_share": "auto", "display_image": "auto",
-		"view_image": "auto", "code_run": "confirm",
+		"view_image": "auto", "code_run": "auto",
 	} {
 		if _, ok := c.Tools.Agent.Approval[tool]; !ok {
 			c.Tools.Agent.Approval[tool] = def
