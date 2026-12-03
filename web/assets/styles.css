@@ -564,7 +564,7 @@ body.drawer-open #sidebar { transform: translateX(0); }
    gestures through to the conversation underneath. */
 .composer-stack {
   position: absolute;
-  inset: auto 0 0;
+  inset: auto 0 var(--composer-bottom, 0px);
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -648,6 +648,8 @@ body.drawer-open #sidebar { transform: translateX(0); }
 }
 .composer textarea {
   flex: 1;
+  /* Keep iOS from zooming the page when the message box gains focus. */
+  font-size: max(16px, 1em);
   min-width: 0; /* allow shrinking below the placeholder's intrinsic width */
   resize: none;
   max-height: 30vh;

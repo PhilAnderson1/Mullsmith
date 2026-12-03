@@ -182,6 +182,72 @@ for (const phone of [false, true]) {
   });
 }
 
+test("phone composer follows keyboard viewport resizing and panning", { timeout: 120_000 }, async () => {
+  const { ctx, page } = await newSession({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    llm.state.queue.push(textScript("A passage to quote."));
+    await sendChat(page, "Give me a passage");
+    await waitIdle(page);
+    await page.locator("#thread .from-assistant .stream-text").evaluate((el) => {
+      const selection = getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    });
+    await page.locator("#btn-quote-selection").tap();
+    assert.equal(await page.locator("#composer-input").evaluate((el) => document.activeElement === el), true);
+    assert.equal(await page.locator(".quote-chip").count(), 1);
+    assert.ok(await page.locator("#composer-input").evaluate((el) => parseFloat(getComputedStyle(el).fontSize)) >= 16);
+
+    // Headless browsers do not open an OS keyboard. Exercise its viewport
+    // signals: Android-style shrinking, then iOS-style panning while open.
+    for (const offsetTop of [0, 84]) {
+      await page.evaluate((offsetTop) => {
+        Object.defineProperties(visualViewport, {
+          height: { configurable: true, value: 440 },
+          offsetTop: { configurable: true, value: offsetTop },
+          scale: { configurable: true, value: 1 },
+        });
+        visualViewport.dispatchEvent(new Event(offsetTop ? "scroll" : "resize"));
+      }, offsetTop);
+      await page.waitForFunction(() => {
+        const stack = document.querySelector("#composer-stack").getBoundingClientRect();
+        return Math.abs(stack.bottom - visualViewport.height - visualViewport.offsetTop) < 1;
+      });
+      const geometry = await page.evaluate(() => {
+        const stack = document.querySelector("#composer-stack").getBoundingClientRect();
+        const input = document.querySelector("#composer-input").getBoundingClientRect();
+        const thread = document.querySelector("#thread");
+        thread.scrollTop = thread.scrollHeight;
+        return { stackTop: stack.top, inputTop: input.top, inputBottom: input.bottom,
+          lastBottom: thread.lastElementChild.getBoundingClientRect().bottom,
+          visibleTop: visualViewport.offsetTop, visibleBottom: visualViewport.offsetTop + visualViewport.height };
+      });
+      assert.ok(geometry.inputTop >= geometry.visibleTop, "textbox must be inside the visible viewport");
+      assert.ok(geometry.inputBottom <= geometry.visibleBottom, "keyboard must not cover the textbox");
+      assert.ok(geometry.lastBottom <= geometry.stackTop - 8, "last message must scroll clear of keyboard and composer");
+    }
+    // Pinch zoom is user-controlled; do not misinterpret it as a keyboard.
+    await page.evaluate(() => {
+      Object.defineProperty(visualViewport, "scale", { configurable: true, value: 2 });
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    await page.waitForFunction(() => document.querySelector(".chat-main").style.getPropertyValue("--composer-bottom") === "0px");
+    // Keyboard dismissed: restore the normal bottom position.
+    await page.evaluate(() => {
+      for (const key of ["height", "offsetTop", "scale"]) delete visualViewport[key];
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    await page.waitForFunction(() => {
+      const main = document.querySelector(".chat-main").getBoundingClientRect();
+      const stack = document.querySelector("#composer-stack").getBoundingClientRect();
+      return Math.abs(main.bottom - stack.bottom) < 1;
+    });
+    assert.equal(await page.locator(".quote-chip").count(), 1, "viewport changes must preserve quotes");
+  } finally { await ctx.close(); }
+});
+
 test("a full deep-link load waits for the requested older conversation", { timeout: 120_000 }, async () => {
   const { ctx, page } = await newSession();
   try {

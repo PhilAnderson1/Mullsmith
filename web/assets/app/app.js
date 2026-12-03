@@ -932,16 +932,36 @@ function autosizeComposer() {
 // Reserve only scroll-end space: the thread itself fills the whole chat
 // area and scrolls behind the floating controls. Observe the entire stack
 // so wrapped attachments, context notices and multiline drafts stay clear.
+// Phone keyboards can shrink/pan the visual viewport without resizing the
+// layout viewport. Lift the whole stack above that obscured area as well.
 function observeComposerSize() {
   const stack = $("#composer-stack");
   const thread = $("#thread");
   const main = $(".chat-main");
-  const observer = new ResizeObserver(() => {
+  const viewport = window.visualViewport;
+  function update() {
     const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 90;
-    main.style.setProperty("--composer-clearance", stack.getBoundingClientRect().height + "px");
+    // Leave pinch zoom under the browser's control; it is not a keyboard.
+    const inset = viewport && Math.abs(viewport.scale - 1) < 0.01
+      ? Math.max(0, main.getBoundingClientRect().bottom - viewport.height - viewport.offsetTop)
+      : 0;
+    main.style.setProperty("--composer-bottom", inset + "px");
+    main.style.setProperty("--composer-clearance", (stack.getBoundingClientRect().height + inset) + "px");
     if (atBottom) thread.scrollTop = thread.scrollHeight;
-  });
+  }
+  let frame = 0;
+  function schedule() {
+    if (frame) return;
+    frame = requestAnimationFrame(() => { frame = 0; update(); });
+  }
+  const observer = new ResizeObserver(schedule);
   observer.observe(stack);
+  observer.observe(main);
+  viewport?.addEventListener("resize", schedule);
+  viewport?.addEventListener("scroll", schedule);
+  window.addEventListener("resize", schedule);
+  window.addEventListener("scroll", schedule, { passive: true });
+  schedule();
 }
 
 // The composer entry point: optimistic user bubble, then the streamed reply.
