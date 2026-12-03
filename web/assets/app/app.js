@@ -1760,8 +1760,8 @@ async function boot() {
     ev.target.value = "";
     if (!choice) return;
     const what =
-      choice === "all" ? "ALL conversations" : `conversations older than ${pruneLabels[choice]}`;
-    const ok = await confirmDialog(`Delete ${what}? This cannot be undone.`);
+      choice === "all" ? "all unpinned conversations" : `unpinned conversations older than ${pruneLabels[choice]}`;
+    const ok = await confirmDialog(`Delete ${what}? Pinned conversations will be kept. This cannot be undone.`);
     kickSelectRefocus(ev.target);
     if (!ok) return;
     await abandonInflight(); // the open thread may be one of the doomed

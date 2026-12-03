@@ -226,7 +226,7 @@ func (d *DB) DeleteConversation(ctx context.Context, userID, convID string) erro
 	return nil
 }
 
-// PruneConversations hard-deletes every conversation the user has not
+// PruneConversations hard-deletes every unpinned conversation the user has not
 // updated at or after cutoff (unix seconds), newest rule per the sidebar's
 // own ordering column. The FK cascades take messages, tool calls and
 // attachment links, exactly like a single delete. The deleted ids come
@@ -240,7 +240,7 @@ func (d *DB) PruneConversations(ctx context.Context, userID string, cutoff int64
 	}
 	defer tx.Rollback()
 
-	q := `SELECT id FROM conversations WHERE user_id = ?`
+	q := `SELECT id FROM conversations WHERE user_id = ? AND pinned = 0`
 	args := []any{userID}
 	if cutoff > 0 {
 		q += ` AND updated_at < ?`
@@ -266,7 +266,7 @@ func (d *DB) PruneConversations(ctx context.Context, userID string, cutoff int64
 	_ = rows.Close() // must close before Exec on the single shared connection
 
 	if len(ids) > 0 {
-		dq := `DELETE FROM conversations WHERE user_id = ?`
+		dq := `DELETE FROM conversations WHERE user_id = ? AND pinned = 0`
 		dargs := []any{userID}
 		if cutoff > 0 {
 			dq += ` AND updated_at < ?`

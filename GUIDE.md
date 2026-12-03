@@ -54,6 +54,8 @@ On a phone, press and hold its title to open the same menu. Pinned
 conversations show a pin icon and appear before other conversations; each
 group is ordered by last activity. Choose **Unpin** in the menu to return
 a conversation to the regular list. Pinning does not change its activity date.
+Bulk deletion keeps pinned conversations, including when **All** is selected.
+You can still delete a pinned conversation individually from its **…** menu.
 
 ## Quote chat text
 

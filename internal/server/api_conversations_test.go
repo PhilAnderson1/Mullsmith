@@ -23,6 +23,7 @@ func signedIn(t *testing.T) *authTest {
 }
 
 type convResp struct {
+	Pinned       bool   `json:"pinned"`
 	ID           string `json:"id"`
 	Title        string `json:"title"`
 	Model        string `json:"model"`
@@ -168,6 +169,15 @@ func TestConversationsPruneAPI(t *testing.T) {
 	if err := a.db.CreateConversation(ctx, myOld); err != nil {
 		t.Fatal(err)
 	}
+	pinned := &store.Conversation{UserID: owner.ID, Title: "Keep ancient pinned chat",
+		CreatedAt: time.Now().Add(-400 * 24 * time.Hour)}
+	if err := a.db.CreateConversation(ctx, pinned); err != nil {
+		t.Fatal(err)
+	}
+	pin := true
+	if _, err := a.db.UpdateConversation(ctx, owner.ID, pinned.ID, store.ConversationPatch{Pinned: &pin}); err != nil {
+		t.Fatal(err)
+	}
 	resp = a.do(http.MethodDelete, "/api/v1/conversations?older_than=1mo", nil)
 	body := decodeBody(t, resp)
 	if body["deleted"] != float64(1) {
@@ -177,8 +187,11 @@ func TestConversationsPruneAPI(t *testing.T) {
 	if len(ids) != 1 || ids[0] != myOld.ID {
 		t.Errorf("1mo ids = %v, want [%s]", body["ids"], myOld.ID)
 	}
+	if c, err := a.db.ConversationForUser(ctx, owner.ID, pinned.ID); err != nil || !c.Pinned {
+		t.Fatalf("aged pinned chat did not survive age-based pruning: %v", err)
+	}
 
-	// "all" clears every remaining chat of THIS account …
+	// "all" clears every remaining unpinned chat of THIS account …
 	resp = a.do(http.MethodDelete, "/api/v1/conversations?older_than=all", nil)
 	body = decodeBody(t, resp)
 	if body["deleted"] != float64(2) { // the fresh one plus seeded New chat
@@ -198,8 +211,17 @@ func TestConversationsPruneAPI(t *testing.T) {
 		Items []convResp `json:"items"`
 	}
 	getJSON(t, a, "/api/v1/conversations", &list)
-	if len(list.Items) != 0 {
-		t.Errorf("list after prune-all = %+v, want empty", list.Items)
+	if len(list.Items) != 1 || list.Items[0].ID != pinned.ID || !list.Items[0].Pinned {
+		t.Fatalf("list after prune-all = %+v, want only the pinned chat", list.Items)
+	}
+	// Pinning protects against bulk deletion, not intentional single deletion.
+	resp = a.do(http.MethodDelete, "/api/v1/conversations/"+pinned.ID, nil)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("individual pinned-chat deletion: %d", resp.StatusCode)
+	}
+	if _, err := a.db.ConversationForUser(ctx, owner.ID, pinned.ID); err != store.ErrConversationNotFound {
+		t.Fatalf("individually deleted pinned chat still exists: %v", err)
 	}
 	// … and never a stranger's.
 	if items, _, err := a.db.ListConversations(ctx, victim.ID, "", "", 10); err != nil || len(items) != 1 {
