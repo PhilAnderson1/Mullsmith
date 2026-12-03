@@ -180,6 +180,8 @@
         <!-- These controls float together over the scrolling conversation. -->
         <div id="pending-files" class="pending-files" hidden></div>
         <div class="composer">
+        <div id="pending-quotes" class="pending-quotes" aria-label="Quoted text" hidden></div>
+        <div class="composer-row">
         <!-- "+" opens a vertical add-menu (thinking level + attach files)
              instead of a paperclip and a row under the prompt box — one
              icon fewer, one row fewer. -->
@@ -208,9 +210,11 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>
         </button>
         <button id="btn-send" class="btn primary" disabled>Send</button>
+        </div><!-- /composer-row -->
       </div>
         <p id="ctx-meter" class="ctx-meter" hidden></p>
       </div><!-- /composer-stack -->
+      <button id="btn-quote-selection" class="btn quote-selection" type="button" hidden>❝ Quote</button>
 
       <!-- Files view (spec §10.2): swaps into the chat main area -->
       <section id="files-panel" class="files-panel" hidden aria-label="Files">

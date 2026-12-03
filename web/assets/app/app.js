@@ -7,6 +7,7 @@ import {createNavigationController} from "/assets/app/navigation.js";
 import {createGenerationController} from "/assets/app/generation.js";
 import {createThreadRenderer} from "/assets/app/thread-renderer.js";
 import {humanSize,fileApiUrl} from "/assets/app/file-presenter.js";
+import {createQuoteComposer, quotedMessage} from "/assets/app/quotes.js";
 
 const state = {
   meta: null,
@@ -119,6 +120,7 @@ function cycleTheme() {
 const listOwner = new LatestWins();
 
 let generation;
+let quotes;
 const renderer = createThreadRenderer({
   onRegenerate: (...args) => generation.regenerateFrom(...args),
   onEarlier: (cursor) => navigation.earlierButton(cursor),
@@ -148,6 +150,7 @@ function showAuth() {
   listOwner.bump();
   state.me = null;
   navigation.reset();
+  quotes?.sync("");
   state.pending = [];
   renderPending();
   closeFilesView();
@@ -947,6 +950,8 @@ function observeComposerSize() {
 async function sendFromComposer() {
   const input = $("#composer-input");
   const text = input.value;
+  const quoted = quotes?.snapshot() || [];
+  const content = quotedMessage(text, quoted);
   // A pending navigation owns the screen (review3 issue 2): the thread on
   // display is about to be replaced, so there is nothing this could truly
   // address. Send is disabled while the marker is set, but Enter paths
@@ -954,7 +959,7 @@ async function sendFromComposer() {
   // A reconcile in flight (review3 finding 4): the thread on display is not
   // known to be the whole truth yet, so a send would be aimed at a fiction.
   if (!navigation.currentId || navigation.navPendingId || generation.current ||
-      navigation.reconcileId === navigation.currentId || !text.trim()) return;
+      navigation.reconcileId === navigation.currentId || !content) return;
   if (state.pending.some((f) => f.uploading)) {
     toast("Still uploading — give it a moment.", false);
     return;
@@ -967,10 +972,10 @@ async function sendFromComposer() {
   const attachments = state.pending.slice();
   const placeholder = $("#thread .empty-state");
   if (placeholder) placeholder.remove();
-  const userEl = appendUserBubble(text.trim(), attachments);
+  const userEl = appendUserBubble(content, attachments);
   input.value = "";
   autosizeComposer();
-  const body = { content: text.trim() };
+  const body = { content };
   if (attachments.length) body.attachment_paths = attachments.map((f) => f.path);
   // Piggyback the level the selector shows: a thinking PATCH still in
   // flight would otherwise let this turn snapshot the stored value from
@@ -989,6 +994,7 @@ async function sendFromComposer() {
     () => {
       // Accepted: the server now owns these uploads, clear the tray.
       state.pending = state.pending.filter((f) => !attachments.includes(f));
+      quotes?.consume(quoted);
       renderPending();
       // The post bumped updated_at server-side — mirror the new order now.
       promoteConversation(convId);
@@ -1433,6 +1439,7 @@ function fileRow(f) {
 }
 
 function renderConversation() {
+  quotes?.sync(navigation.currentId);
   const c = navigation.currentId ? navigation.currentConv : null;
   const title = $("#topbar-title");
   title.textContent = c?.title || "";
@@ -1708,6 +1715,12 @@ function onHashChange() {
 
 async function boot() {
   applyTheme();
+  quotes = createQuoteComposer({
+    thread: $("#thread"), tray: $("#pending-quotes"),
+    button: $("#btn-quote-selection"), input: $("#composer-input"),
+    getConversation: () => !navigation.navPendingId && !state.filesOpen && !state.settingsOpen
+      ? navigation.currentId : "",
+  });
   observeComposerSize();
   $("#btn-theme").addEventListener("click", cycleTheme);
   $("#form-login").addEventListener("submit", onLogin);

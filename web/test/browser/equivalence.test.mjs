@@ -121,6 +121,67 @@ async function reloadAndWait(page) {
     document.querySelectorAll("#thread .msg").length > 0, null, { timeout: 15_000 });
 }
 
+for (const phone of [false, true]) {
+  test(`selected chat text becomes a quote on ${phone ? "phone" : "desktop"}`, { timeout: 120_000 }, async () => {
+    const { ctx, page } = await newSession(phone
+      ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {});
+    try {
+      llm.state.queue.push(textScript("First quoted line.\n\nSecond quoted line."));
+      await sendChat(page, "Give me two lines");
+      await waitIdle(page);
+      const selectQuote = async () => {
+        await page.locator("#thread .from-assistant .stream-text").last().scrollIntoViewIfNeeded();
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const text = await page.locator("#thread .from-assistant .stream-text").last().evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          return selection.toString().trim();
+        });
+        await page.locator("#btn-quote-selection").waitFor({ state: "visible" });
+        if (phone) await page.locator("#btn-quote-selection").tap();
+        else await page.locator("#btn-quote-selection").click();
+        return text;
+      };
+      const baseHeight = await page.locator(".composer").evaluate((el) => el.getBoundingClientRect().height);
+      const selected = await selectQuote();
+      assert.equal(await page.locator(".quote-preview").textContent(), selected);
+      assert.ok(await page.locator(".composer").evaluate((el) => el.getBoundingClientRect().height) > baseHeight);
+      assert.equal(await page.locator("#btn-quote-selection").isVisible(), false);
+      await page.getByRole("button", { name: "Remove quote", exact: true }).click();
+      assert.equal(await page.locator("#pending-quotes").isVisible(), false);
+
+      await selectQuote();
+      await page.locator("#composer-input").fill("Explain this");
+      // A rejection must retain both the quote and the user's draft.
+      await page.route("**/api/v1/conversations/*/messages", (route) => route.fulfill({
+        status: 400, contentType: "application/json", body: JSON.stringify({ error: "Please retry" }),
+      }), { times: 1 });
+      await page.locator("#btn-send").click();
+      await page.waitForFunction(() => document.querySelector("#composer-input").value === "Explain this");
+      assert.equal(await page.locator(".quote-chip").count(), 1);
+
+      llm.state.queue.push(textScript("Here is the explanation."));
+      await page.locator("#btn-send").click();
+      await waitIdle(page);
+      const expected = selected.split(/\r?\n/).map((line) => "> " + line).join("\n") + "\n\nExplain this";
+      const request = llm.state.requests.filter((request) => request.stream).at(-1);
+      assert.equal(request.messages.filter((message) => message.role === "user").at(-1).content, expected);
+      assert.equal(await page.locator(".quote-chip").count(), 0);
+      assert.equal(await page.locator("#thread .from-user .msg-body").last().textContent(), expected);
+      await reloadAndWait(page);
+      assert.equal(await page.locator("#thread .from-user .msg-body").last().textContent(), expected);
+
+      await selectQuote();
+      if (phone) await page.locator("#btn-menu").click();
+      await newConversation(page);
+      assert.equal(await page.locator(".quote-chip").count(), 0, "quotes must not cross conversations");
+    } finally { await ctx.close(); }
+  });
+}
+
 test("a full deep-link load waits for the requested older conversation", { timeout: 120_000 }, async () => {
   const { ctx, page } = await newSession();
   try {
