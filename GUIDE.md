@@ -60,7 +60,8 @@ a conversation to the regular list. Pinning does not change its activity date.
 Select text within a chat message and choose **Quote** to add it above the message
 box. On a phone, press and hold text to select it. You can add multiple quotes or
 remove one with its **×** button. Send your message to include the full quoted
-text as a Markdown blockquote. Unsent quotes clear when you switch conversations.
+text enclosed in curly double quotes, preserving line breaks and internal quotation
+marks. Unsent quotes clear when you switch conversations.
 
 ## Models and thinking controls
 

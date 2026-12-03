@@ -126,7 +126,7 @@ for (const phone of [false, true]) {
     const { ctx, page } = await newSession(phone
       ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {});
     try {
-      llm.state.queue.push(textScript("First quoted line.\n\nSecond quoted line."));
+      llm.state.queue.push(textScript('First line says "hello".\n\nSecond line says “goodbye”.'));
       await sendChat(page, "Give me two lines");
       await waitIdle(page);
       const selectQuote = async () => {
@@ -166,7 +166,7 @@ for (const phone of [false, true]) {
       llm.state.queue.push(textScript("Here is the explanation."));
       await page.locator("#btn-send").click();
       await waitIdle(page);
-      const expected = selected.split(/\r?\n/).map((line) => "> " + line).join("\n") + "\n\nExplain this";
+      const expected = "“" + selected + "”\n\nExplain this";
       const request = llm.state.requests.filter((request) => request.stream).at(-1);
       assert.equal(request.messages.filter((message) => message.role === "user").at(-1).content, expected);
       assert.equal(await page.locator(".quote-chip").count(), 0);

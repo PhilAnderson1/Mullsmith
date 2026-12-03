@@ -1,6 +1,6 @@
-// Quotes stay in the current composer's draft; sent quotes are ordinary Markdown.
+// Quotes stay in the current composer's draft; sent quotes are ordinary message text.
 export function quotedMessage(text, quotes) {
-  return [...quotes.map((quote) => quote.text.split(/\r?\n/).map((line) => "> " + line).join("\n")),
+  return [...quotes.map((quote) => "“" + quote.text + "”"),
     text.trim()].filter(Boolean).join("\n\n");
 }
 
