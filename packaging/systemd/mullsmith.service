@@ -19,7 +19,7 @@ TimeoutStopSec=45
 RuntimeDirectory=mullsmith
 RuntimeDirectoryMode=0700
 
-# For direct HTTPS, enable server.tls in the config and run `systemctl edit mullsmith`.
+# For direct HTTPS, enable server.tls in the Mullsmith config file and run `systemctl edit mullsmith`.
 # In that persistent drop-in, add [Service] and the line below without its leading #,
 # replacing YOUR.HOSTNAME. It stages Certbot's root-owned files in private RAM.
 # Drop-ins survive upgrades while this supplied unit receives updates; see GUIDE.md.
