@@ -325,15 +325,16 @@ mcp:
   #     approval: "confirm"
 
   # Remote servers may use a shared bearer token or custom API-key headers.
-  # Keep secrets in the service environment rather than writing them here.
+  # Enter credentials directly, or optionally use ${MCP_SERVICE_TOKEN} /
+  # ${MCP_SERVICE_API_KEY} references to read them from the service environment.
   #   - id: "authenticated_service"
   #     name: "Authenticated service"
   #     transport: "streamable_http"
   #     url: "https://mcp.example.org/mcp"
-  #     bearer_token: "${MCP_SERVICE_TOKEN}"
+  #     bearer_token: "your-service-token"
   #     # Alternatively, for services using an API-key header:
   #     # headers:
-  #     #   X-API-Key: "${MCP_SERVICE_API_KEY}"
+  #     #   X-API-Key: "your-service-api-key"
   #     approval: "confirm"
 
   # Local stdio servers are administrator-installed programs. Mullsmith runs

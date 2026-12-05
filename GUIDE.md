@@ -47,24 +47,6 @@ start to [create your account](QUICKSTART.md#2-create-your-account) and
 [check that you can sign in](QUICKSTART.md#3-check-mullsmith-is-running), then
 configure your model below.
 
-## Pin conversations
-
-Open a conversation's **…** menu in the left sidebar and choose **Pin**.
-On a phone, press and hold its title to open the same menu. Pinned
-conversations show a pin icon and appear before other conversations; each
-group is ordered by last activity. Choose **Unpin** in the menu to return
-a conversation to the regular list. Pinning does not change its activity date.
-Bulk deletion keeps pinned conversations, including when **All** is selected.
-You can still delete a pinned conversation individually from its **…** menu.
-
-## Quote chat text
-
-Select text within a chat message and choose **Quote** to add it above the message
-box. On a phone, press and hold text to select it. You can add multiple quotes or
-remove one with its **×** button. Send your message to include the full quoted
-text enclosed in curly double quotes, preserving line breaks and internal quotation
-marks. Unsent quotes clear when you switch conversations.
-
 ## Models and thinking controls
 
 The supplied configuration uses OpenRouter with Qwen3.8-27B and its thinking
@@ -82,6 +64,7 @@ model IDs it provides. Replace the example addresses and ports below with yours;
 | Server | Example `llm.endpoint` | `llm.endpoint_type` |
 |---|---|---|
 | Gufo | `http://127.0.0.1:8080/v1` | `gufo` |
+| Halogen | `http://127.0.0.1:8731/v1` | `halogen` |
 | llama.cpp | `http://127.0.0.1:9931/v1` | `llama_cpp` |
 | Ollama, OpenAI-compatible API | `http://127.0.0.1:11434/v1` | `ollama_openai` |
 | vLLM | `http://127.0.0.1:8000/v1` | `vllm` |
@@ -301,7 +284,8 @@ sudo systemctl edit mullsmith
 ```
 
 Add the following to the editable area, retaining any existing local settings.
-Replace both occurrences of `YOUR.HOSTNAME` with your certificate directory name:
+Replace both occurrences of `YOUR.HOSTNAME` with your certificate directory name,
+which will usually be your SSL hostname:
 
 ```ini
 [Service]
@@ -373,7 +357,8 @@ successful-renewal hook. Keep any existing web-server renewal hooks in place.
 
 ### Use an existing reverse proxy
 
-Let the proxy serve HTTPS and forward to a loopback HTTP listener:
+If you want to use an existing reverse proxy to handle HTTPS, configure Mullsmith
+to accept HTTP connections on loopback:
 
 ```yaml
 server:
@@ -393,7 +378,8 @@ clients as proxies.
 
 ## Registration modes
 
-Set `auth.registration` according to who can reach your server:
+Set `auth.registration` in the Mullsmith configuration file to define who can
+create user accounts on your server:
 
 | Mode | Behaviour | Suitable use |
 |---|---|---|
@@ -406,9 +392,11 @@ issue codes.
 
 ## Enable tools
 
-The model chooses which offered tools to request. Tool results go back to the
-model, so contents read from files or fetched pages may be sent to your configured
-endpoint. A local model keeps that processing local; a remote provider receives it.
+Tools let the assistant search the web, work with files and run code to complete
+your requests. The model decides which available tools to use and receives their
+results. File contents and fetched pages may therefore be sent to your configured
+model endpoint—processed locally by a local model, or sent to your provider when
+using a remote model.
 
 | Tool | Purpose and access | Supplied policy |
 |---|---|---|
@@ -436,7 +424,11 @@ Enable code execution so the assistant can perform calculations, process data
 and create files by writing and running scripts. Users are asked to approve
 execution with the settings below.
 
-Install bubblewrap (for example, `sudo apt install bubblewrap`). Then enable:
+Code execution requires **bubblewrap** on the Mullsmith server to provide sandbox
+functionality. On Debian or Ubuntu, install it with `sudo apt install bubblewrap`
+before enabling code execution.
+
+Then enable:
 
 ```yaml
 tools:
@@ -571,19 +563,21 @@ MCP servers may be on your local network or the internet.
 For a service using a bearer token, add:
 
 ```yaml
-      bearer_token: "${MCP_SERVICE_TOKEN}"
+      bearer_token: "your-service-token"
 ```
 
 For a service using an API-key header instead, add:
 
 ```yaml
       headers:
-        X-API-Key: "${MCP_SERVICE_API_KEY}"
+        X-API-Key: "your-service-api-key"
 ```
 
-Store these secrets in the [service environment](#secrets). Using `${NAME}`
-without an empty fallback makes a missing secret a configuration error. Run
-`-check-config` to check the connection and authentication.
+Replace the example value with your service's token or API key. Alternatively,
+use `${MCP_SERVICE_TOKEN}` or `${MCP_SERVICE_API_KEY}` to read it from the
+[service environment](#secrets). Using `${NAME}` without an empty fallback makes
+a missing secret a configuration error. Run `-check-config` to check the
+connection and authentication.
 
 These credentials define one system-wide external identity. Every Mullsmith
 account offered that server's tools can act through the same identity; use
@@ -739,9 +733,12 @@ email:
     port: 587
     authenticated_smtp: true
     username: "mullsmith@example.org"
-    password: "${MULLSMITH_SMTP_PASSWORD}"
+    password: "your-smtp-password"
     from: "mullsmith@example.org"
 ```
+
+Replace `your-smtp-password` with your SMTP account password. Alternatively, use
+`${MULLSMITH_SMTP_PASSWORD}` to read it from the [service environment](#secrets).
 
 `server.host` is the browser-visible hostname and optional port used in email
 links; their HTTP/HTTPS scheme follows `server.tls.enabled`. Port 587 uses
