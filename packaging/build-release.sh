@@ -189,6 +189,11 @@ removing the latter: its `/usr/local/lib/systemd/system/mullsmith.service`
 overrides the package's unit, and its `/usr/local/bin/mullsmith` remains
 separately installed. A customised `/etc/systemd/system/mullsmith.service`
 also overrides either supplied unit.
+
+For local service settings such as HTTPS certificate staging, use
+`sudo systemctl edit mullsmith` to create a drop-in. Files under
+`/etc/systemd/system/mullsmith.service.d/` survive upgrades while the supplied
+unit receives updates. See GUIDE.md for the TLS snippet.
 EOF
 }
 
@@ -244,6 +249,7 @@ if [ "$1" = configure ]; then
     if command -v systemctl >/dev/null 2>&1; then
         if [ -e /etc/systemd/system/mullsmith.service ]; then
             echo "WARNING: /etc/systemd/system/mullsmith.service overrides the packaged unit; it may be an intentional customisation or an earlier tar installation." >&2
+            echo "See GUIDE.md to move local settings into a persistent drop-in with 'systemctl edit mullsmith'." >&2
         fi
         if [ -e /usr/local/lib/systemd/system/mullsmith.service ]; then
             echo "WARNING: A tar-installed /usr/local/lib/systemd/system/mullsmith.service overrides the packaged unit; remove the tar installation before using this package." >&2
@@ -348,6 +354,7 @@ install -d -o mullsmith -g mullsmith -m 0700 /var/lib/mullsmith
 if command -v systemctl >/dev/null 2>&1; then
     if [ -e /etc/systemd/system/mullsmith.service ]; then
         echo "WARNING: /etc/systemd/system/mullsmith.service overrides the packaged unit; it may be an intentional customisation or an earlier tar installation." >&2
+        echo "See GUIDE.md to move local settings into a persistent drop-in with 'systemctl edit mullsmith'." >&2
     fi
     if [ -e /usr/local/lib/systemd/system/mullsmith.service ]; then
         echo "WARNING: A tar-installed /usr/local/lib/systemd/system/mullsmith.service overrides the packaged unit; remove the tar installation before using this package." >&2

@@ -125,8 +125,8 @@ fi
 service_path=/usr/local/lib/systemd/system/mullsmith.service
 install -d -o root -g root -m 0755 /usr/local/lib/systemd/system
 
-# Manual installs use systemd's /usr/local vendor-unit path. A unit customised
-# with `systemctl edit --full` lives under /etc and remains untouched.
+# Manual installs use systemd's /usr/local vendor-unit path. Local drop-ins
+# and full-unit overrides under /etc remain untouched.
 service_unit=$(mktemp)
 trap 'rm -f -- "$service_unit"' 0
 trap 'exit 1' HUP INT TERM
@@ -138,8 +138,8 @@ trap - 0 HUP INT TERM
 
 if [ -e /etc/systemd/system/mullsmith.service ]; then
     echo "WARNING: /etc/systemd/system/mullsmith.service overrides the updated vendor unit." >&2
-    echo "Review it, or run the following after installation to use the supplied unit:" >&2
-    echo "  systemctl revert mullsmith && systemctl reenable mullsmith && systemctl restart mullsmith" >&2
+    echo "Move local settings into a drop-in with 'systemctl edit mullsmith' to receive unit updates." >&2
+    echo "See GUIDE.md for drop-in configuration and HTTPS setup." >&2
 fi
 
 systemctl daemon-reload
@@ -152,8 +152,9 @@ echo ""
 echo "TLS is OFF by default: mullsmith serves plain HTTP on port 3210 on"
 echo "every interface for immediate trusted-LAN access. Do not forward that"
 echo "port from the internet without TLS. To serve HTTPS with certbot"
-echo "certificates, run 'systemctl edit --full mullsmith', un-comment the"
-echo "ExecStartPre line, replace YOUR.HOSTNAME, and set server.tls.enabled: true."
+echo "certificates, run 'systemctl edit mullsmith' and add the [Service]"
+echo "certificate-staging drop-in shown in GUIDE.md, replacing YOUR.HOSTNAME."
+echo "Set server.tls.enabled: true. Local drop-ins are preserved on upgrades."
 
 echo "Installed Mullsmith to /usr/local/bin/mullsmith"
 echo ""

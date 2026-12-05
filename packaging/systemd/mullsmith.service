@@ -19,8 +19,10 @@ TimeoutStopSec=45
 RuntimeDirectory=mullsmith
 RuntimeDirectoryMode=0700
 
-# For direct HTTPS, enable server.tls in the config, then uncomment this line
-# and replace YOUR.HOSTNAME. It stages Certbot's root-owned files in private RAM.
+# For direct HTTPS, enable server.tls in the config and run `systemctl edit mullsmith`.
+# In that persistent drop-in, add [Service] and the line below without its leading #,
+# replacing YOUR.HOSTNAME. It stages Certbot's root-owned files in private RAM.
+# Drop-ins survive upgrades while this supplied unit receives updates; see GUIDE.md.
 # ExecStartPre=+/bin/sh -c 'install -m 600 -o mullsmith -g mullsmith "$(readlink -f /etc/letsencrypt/live/YOUR.HOSTNAME/privkey.pem)" /run/mullsmith/key.pem && install -m 600 -o mullsmith -g mullsmith "$(readlink -f /etc/letsencrypt/live/YOUR.HOSTNAME/fullchain.pem)" /run/mullsmith/cert.pem'
 
 NoNewPrivileges=true

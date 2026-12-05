@@ -293,15 +293,24 @@ Use the actual paths printed, which may have a suffix such as `-0001`.
 
 ### 3. Give Mullsmith access to your certificate
 
-The service needs its own readable copies of the certificate and key. Run:
+The service needs its own readable copies of the certificate and key. Create a
+local systemd drop-in:
 
 ```sh
-sudo systemctl edit --full mullsmith
+sudo systemctl edit mullsmith
 ```
 
-Uncomment the existing `ExecStartPre=...` line by removing its leading `#`, and
-replace both occurrences of `YOUR.HOSTNAME` with your certificate directory name.
-Save and close the editor.
+Add the following to the editable area, retaining any existing local settings.
+Replace both occurrences of `YOUR.HOSTNAME` with your certificate directory name:
+
+```ini
+[Service]
+ExecStartPre=+/bin/sh -c 'install -m 600 -o mullsmith -g mullsmith "$(readlink -f /etc/letsencrypt/live/YOUR.HOSTNAME/privkey.pem)" /run/mullsmith/key.pem && install -m 600 -o mullsmith -g mullsmith "$(readlink -f /etc/letsencrypt/live/YOUR.HOSTNAME/fullchain.pem)" /run/mullsmith/cert.pem'
+```
+
+Save and close the editor. This creates
+`/etc/systemd/system/mullsmith.service.d/override.conf`. Installers preserve the
+drop-in while updating the supplied service unit.
 
 At each service start, this command copies the certificate and key to
 `/run/mullsmith`, where Mullsmith can read them. Certbot continues to manage
@@ -868,12 +877,15 @@ Install the newer package using the [Quick start package commands](QUICKSTART.md
 stop the service and run the new archive's installer; it starts the service again.
 Review configuration changes and check the logs after upgrading. The tar installer
 preserves existing configuration files and updates its supplied systemd unit.
-A unit customised with `systemctl edit --full mullsmith` remains under `/etc`
-and continues to override the supplied unit; review new unit changes when upgrading.
+Keep local service settings in a drop-in created with `sudo systemctl edit mullsmith`.
+Drop-ins under `/etc/systemd/system/mullsmith.service.d/` survive upgrades and
+are applied on top of the updated unit.
 
 Mullsmith updates the database automatically when needed. Back up the
 database before upgrading, and do not start an older Mullsmith binary against a
 database that has already been opened by a newer release.
+
+### Remove Mullsmith
 
 | Installation | Remove software | Data behaviour |
 |---|---|---|
