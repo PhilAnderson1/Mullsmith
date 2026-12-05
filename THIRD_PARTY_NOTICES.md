@@ -24,7 +24,7 @@ it stays honest across platforms for Linux AMD64 and ARM64 release builds.
 | `golang.org/x/oauth2` | v0.38.0 | BSD-3-Clause | MCP authentication and OAuth support |
 | `golang.org/x/sync` | v0.25.0 | BSD-3-Clause | concurrency support used by the MCP SDK |
 | `golang.org/x/time` | v0.16.0 | BSD-3-Clause | rate support used by the MCP SDK |
-| `golang.org/x/crypto` | v0.59.0 | BSD-3-Clause | argon2id password hashing (spec §9.1) |
+| `golang.org/x/crypto` | v0.60.0 | BSD-3-Clause | argon2id password hashing (spec §9.1) |
 | `golang.org/x/sys` | v0.50.0 | BSD-3-Clause | raw unix syscalls behind the scratchpad path sandbox (§9.7) |
 | `golang.org/x/term` | v0.48.0 | BSD-3-Clause | hidden password prompt in `admin create-user` |
 | `gopkg.in/yaml.v3` | v3.0.1 | MIT + Apache-2.0 (dual — see its `LICENSE` and `NOTICE`) | configuration file parsing (§2) |
