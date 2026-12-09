@@ -28,19 +28,21 @@ import (
 
 // SweepSpec configures one SweepTree pass.
 type SweepSpec struct {
-	Now        time.Time              // clock for the age arithmetic
-	FileMaxAge time.Duration          // unlink regular files (and symlinks/specials) at least this old
-	DirMaxAge  time.Duration          // rmdir empty directories at least this old; ≤0 leaves directories alone
-	MaxFiles   int                    // file-deletion budget per pass; ≤0 is unlimited
-	MaxEntries int                    // entry-inspection budget per pass; ≤0 is unlimited (astra2 finding 3)
-	Warn       func(rel, note string) // operator-visible: symlinks, unreadables; may be nil
+	RemoveAll        bool                   // remove files and empty directories regardless of age; traversal bounds still apply
+	Now              time.Time              // clock for the age arithmetic
+	FileMaxAge       time.Duration          // unlink regular files (and symlinks/specials) at least this old
+	DirMaxAge        time.Duration          // rmdir empty directories at least this old; ≤0 leaves directories alone
+	UseInitialDirAge bool                   // age directories before processing children, rather than after removals update their mtime
+	MaxFiles         int                    // file-deletion budget per pass; ≤0 is unlimited
+	MaxEntries       int                    // entry-inspection budget per pass; ≤0 is unlimited (astra2 finding 3)
+	Warn             func(rel, note string) // operator-visible: symlinks, unreadables; may be nil
 }
 
 // SweepStats reports what one pass did.
 type SweepStats struct {
 	Files         int
 	Dirs          int
-	Entries       int // entries inspected before the pass ended
+	Entries       int  // entries inspected before the pass ended
 	Capped        bool // the file budget was exhausted; untouched bytes wait for the next pass
 	EntriesCapped bool // the inspection budget was exhausted; the rest of the tree waits too
 }
@@ -56,7 +58,10 @@ var sweepMaxDepth = 512
 // unlinked; with DirMaxAge set, directories that are empty by the time the
 // post-order visit reaches them and whose own mtime is past DirMaxAge are
 // rmdir'd — a directory emptied during this pass has had its mtime bumped by
-// the removals and therefore ages for the next one. Symlinks and special
+// the removals and therefore ages for the next one. RemoveAll bypasses age
+// checks, including for newly emptied directories. UseInitialDirAge uses
+// the timestamp from before descent, so eligible directories can be
+// removed in the same pass that empties them. Symlinks and special
 // files age out like regular files (astra2 finding 3: an entry the sweep
 // could never delete would wall off, forever, everything ordered behind the
 // first read batch). Safety is unchanged by that widening: unlinkat against
@@ -167,7 +172,7 @@ func sweepEntry(fd int, name, dirRel string, depth int, spec SweepSpec, st *Swee
 	}
 	switch fst.Mode & unix.S_IFMT {
 	case unix.S_IFLNK:
-		if !agedPast(fst, spec.Now, spec.FileMaxAge) {
+		if !spec.RemoveAll && !agedPast(fst, spec.Now, spec.FileMaxAge) {
 			warnf(spec, sub, "symlink inside scratchpad tree (left alone)")
 			return
 		}
@@ -184,6 +189,8 @@ func sweepEntry(fd int, name, dirRel string, depth int, spec SweepSpec, st *Swee
 		warnf(spec, sub, "aged symlink removed")
 		st.Files++
 	case unix.S_IFDIR:
+		initial := fst
+		initiallyOld := agedPast(initial, spec.Now, spec.DirMaxAge)
 		if st.Capped || st.EntriesCapped {
 			return // budget spent: no further traversal work this pass
 		}
@@ -201,9 +208,9 @@ func sweepEntry(fd int, name, dirRel string, depth int, spec SweepSpec, st *Swee
 			return
 		}
 		child := os.NewFile(uintptr(cfd), name)
+		defer child.Close() // keep the inspected inode alive until the rmdir decision
 		sweepDir(child, sub, depth+1, spec, st)
-		_ = child.Close()
-		if spec.DirMaxAge <= 0 {
+		if !spec.RemoveAll && spec.DirMaxAge <= 0 {
 			return
 		}
 		// Re-inspect by name, then unlink relative to the SAME pinned
@@ -212,8 +219,20 @@ func sweepEntry(fd int, name, dirRel string, depth int, spec SweepSpec, st *Swee
 		if err := unix.Fstatat(fd, name, &fst, unix.AT_SYMLINK_NOFOLLOW); err != nil {
 			return
 		}
-		if fst.Mode&unix.S_IFMT != unix.S_IFDIR || !agedPast(fst, spec.Now, spec.DirMaxAge) {
+		if fst.Mode&unix.S_IFMT != unix.S_IFDIR {
 			return
+		}
+		if spec.UseInitialDirAge && (fst.Dev != initial.Dev || fst.Ino != initial.Ino) {
+			return // a replacement directory must not inherit the original's age
+		}
+		if !spec.RemoveAll {
+			old := agedPast(fst, spec.Now, spec.DirMaxAge)
+			if spec.UseInitialDirAge {
+				old = initiallyOld
+			}
+			if !old {
+				return
+			}
 		}
 		if err := unix.Unlinkat(fd, name, unix.AT_REMOVEDIR); err != nil {
 			// ENOTEMPTY: refilled (or never empty) — retried next pass.
@@ -226,7 +245,7 @@ func sweepEntry(fd int, name, dirRel string, depth int, spec SweepSpec, st *Swee
 		}
 		st.Dirs++
 	case unix.S_IFREG:
-		if !agedPast(fst, spec.Now, spec.FileMaxAge) {
+		if !spec.RemoveAll && !agedPast(fst, spec.Now, spec.FileMaxAge) {
 			return
 		}
 		if err := unix.Unlinkat(fd, name, 0); err != nil {
@@ -241,7 +260,7 @@ func sweepEntry(fd int, name, dirRel string, depth int, spec SweepSpec, st *Swee
 		// same permanent-blockage reasoning as symlinks). unlinkat
 		// never opens the special file, so a FIFO cannot block the
 		// sweep the way an open() would.
-		if !agedPast(fst, spec.Now, spec.FileMaxAge) {
+		if !spec.RemoveAll && !agedPast(fst, spec.Now, spec.FileMaxAge) {
 			return
 		}
 		if err := unix.Unlinkat(fd, name, 0); err != nil {

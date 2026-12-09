@@ -22,12 +22,97 @@ func sweepNow(t *testing.T) (time.Time, time.Duration) {
 	return time.Now(), 24 * time.Hour
 }
 
+func TestSweepRemoveAllNewlyEmptiedDirectories(t *testing.T) {
+	for _, all := range []bool{false, true} {
+		name := "age-based"
+		if all {
+			name = "all"
+		}
+		t.Run(name, func(t *testing.T) {
+			root := newRoot(t)
+			work := filepath.Join(root, testULID, "work")
+			leaf := filepath.Join(work, "x", "xl", "embeddings")
+			if err := os.MkdirAll(leaf, 0700); err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(leaf, "pHUv.kh")
+			if err := os.WriteFile(file, []byte("data"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			old := time.Now().Add(-48 * time.Hour)
+			if err := os.Chtimes(file, old, old); err != nil {
+				t.Fatal(err)
+			}
+			// A captured request time before the current filesystem time
+			// makes the timestamp bump from unlinking the child deterministic.
+			stats, err := SweepTree(root, testULID, "work", SweepSpec{
+				Now: time.Now().Add(-time.Minute), RemoveAll: all,
+				FileMaxAge: 24 * time.Hour, DirMaxAge: 24 * time.Hour,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantDirs := 0
+			if all {
+				wantDirs = 3
+			}
+			if stats.Files != 1 || stats.Dirs != wantDirs {
+				t.Fatalf("sweep = %+v, want 1 file and %d directories", stats, wantDirs)
+			}
+			if _, err := os.Stat(leaf); all && !os.IsNotExist(err) || !all && err != nil {
+				t.Fatalf("remaining nested directory: %v (remove all=%v)", err, all)
+			}
+			if _, err := os.Stat(work); err != nil {
+				t.Fatalf("layout root must survive: %v", err)
+			}
+		})
+	}
+}
+
 func sweepAged(t *testing.T, path string) {
 	t.Helper()
 	old := time.Now().Add(-48 * time.Hour)
 	if err := os.Chtimes(path, old, old); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestSweepInitialDirAgeDoesNotApplyToReplacement(t *testing.T) {
+	root := newRoot(t)
+	work := filepath.Join(root, testULID, "work")
+	oldDir := filepath.Join(work, "old")
+	if err := os.Mkdir(oldDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(oldDir, "trigger")
+	if err := os.Symlink("missing-target", link); err != nil {
+		t.Fatal(err)
+	}
+	sweepAged(t, oldDir)
+	swapped := false
+	stats, err := SweepTree(root, testULID, "work", SweepSpec{
+		Now: time.Now(), FileMaxAge: 0, DirMaxAge: 24 * time.Hour,
+		UseInitialDirAge: true,
+		Warn: func(rel, note string) {
+			if rel != "work/old/trigger" || note != "aged symlink removed" {
+				return
+			}
+			if err := os.Rename(oldDir, filepath.Join(work, "renamed")); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(oldDir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			swapped = true
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !swapped || stats.Dirs != 0 {
+		t.Fatalf("replacement directory incorrectly removed: swapped=%v stats=%+v", swapped, stats)
+	}
+	mustExist(t, oldDir)
 }
 
 func mustExist(t *testing.T, path string) {

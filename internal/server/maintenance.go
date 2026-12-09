@@ -26,8 +26,8 @@ import (
 //     directly;
 //  3. per live user: work/ files older than work_ttl (the model's desk —
 //     formalizes the age the orphan sweep already applied to unregistered
-//     work files) and artifacts/ files older than artifact_ttl; uploads/
-//     NEVER expires (user originals outlive every TTL);
+//     work files) and artifacts/ files older than artifact_ttl. Either TTL
+//     may be disabled with -1; uploads/ NEVER expires;
 //  4. empty subdirectories of work/ / artifacts/ whose own mtime is past
 //     that directory's TTL, removed depth-first after their contents —
 //     files vanish on their own mtime, so without this the desk and the
@@ -197,6 +197,9 @@ func (s *Server) sweepUnknownUser(root, userID string, now time.Time) int {
 // Every operation is fd-pinned (scratch.SweepTree, astra finding 2) and
 // the pass is bounded (astra2 finding 3).
 func (s *Server) sweepTTL(root, userID, dir string, ttl time.Duration, now time.Time) {
+	if ttl <= 0 {
+		return // expiry disabled: leave files and empty directories alone
+	}
 	res, err := scratch.SweepTree(root, userID, dir, scratch.SweepSpec{
 		Now:        now,
 		FileMaxAge: ttl,

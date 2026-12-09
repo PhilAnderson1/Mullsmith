@@ -677,11 +677,18 @@ Each user has three areas:
 
 - `uploads/`: original uploaded files, retained until deleted.
 - `work/`: temporary work, automatically deleted after the configured
-  retention period (24 hours by default).
-- `artifacts/`: shared outputs, automatically deleted after seven days by default.
+  retention period (seven days by default).
+- `artifacts/`: shared outputs, retained until deleted by default.
 
-Retention runs from when a file was last modified. Cleanup is periodic, so files
-may remain for a while after that period. Download outputs you want to keep.
+Set `scratchpad.work_ttl` or `scratchpad.artifact_ttl` to a positive duration such
+as `"168h"` to enable expiry, or the bare number `-1` to disable it for that area.
+Omission or `0` selects the default. Existing explicit durations continue to apply
+after an upgrade; change them to adopt the new defaults.
+
+When enabled, retention runs from when a file was last modified. Cleanup runs at
+startup and hourly, so files may remain for a while after that period. Disabling
+expiry also leaves empty directories in that area alone during automatic cleanup.
+Manual deletion and storage quotas still apply. Download outputs you want to keep.
 Images can appear inline in chat; other shared files are offered as downloads.
 Opening downloaded files on your device is outside Mullsmith's execution sandbox.
 

@@ -363,11 +363,11 @@ scratchpad:
   # Maximum filesystem entries per user.
   max_entries: 1000
 
-  # Shared-artifact retention time.
-  artifact_ttl: "168h"
+  # Shared-artifact retention time; -1 disables automatic expiry (default).
+  artifact_ttl: -1
 
-  # Temporary-work retention time.
-  work_ttl: "24h"
+  # Temporary-work retention time; -1 disables automatic expiry.
+  work_ttl: "168h"
 
   # Upload extensions to reject.
   block_extensions: []

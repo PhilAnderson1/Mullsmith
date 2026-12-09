@@ -566,10 +566,10 @@ const (
 // past the cutoff are unlinked at any depth, aged empty directories are
 // rmdir'd, symlinks and special files go as themselves and are never
 // followed, unreadable corners are skipped whole. The layout directories
-// themselves survive, as always. A directory emptied by this purge has
-// its mtime bumped by the removals, so it ages for a later one — the
-// documented sweep doctrine, not a bug to paper over. A user root or
-// layout directory that does not exist yet simply has nothing to delete.
+// themselves survive, as always. Age-based purges use each directory's
+// timestamp from before processing its contents; "all" ignores age.
+// A user root or layout directory that does not exist yet simply has
+// nothing to delete.
 func (s *Server) handleFilePurge(w http.ResponseWriter, r *http.Request) {
 	user := UserFrom(r.Context())
 	if r.URL.Query().Get("path") != "" {
@@ -592,26 +592,19 @@ func (s *Server) handleFilePurge(w http.ResponseWriter, r *http.Request) {
 	if kind != "" {
 		dirs = []string{kind}
 	}
-	// SweepSpec.DirMaxAge ≤ 0 means "leave directories alone"; the purge
-	// never means that — "all" deletes every empty directory too. One
-	// nanosecond keeps the empty-dir rule live without ageing anything in:
-	// a directory emptied during THIS purge has its mtime bumped to now,
-	// so it still ages for a later pass like any other.
-	dirAge := age
-	if dirAge <= 0 {
-		dirAge = time.Nanosecond
-	}
 	now := time.Now()
 	var files, dirsDeleted int
 	capped := false
 	for _, d := range dirs {
 		res, err := scratch.SweepTree(s.cfg.Scratchpad.Root, user.ID, d, scratch.SweepSpec{
-			Now:        now,
-			FileMaxAge: age,
-			DirMaxAge:  dirAge,
-			MaxFiles:   purgeMaxFiles,
-			MaxEntries: purgeMaxEntries,
-			Warn:       s.sweepWarn(s.cfg.Scratchpad.Root, user.ID),
+			UseInitialDirAge: true,
+			RemoveAll:        age == 0,
+			Now:              now,
+			FileMaxAge:       age,
+			DirMaxAge:        age,
+			MaxFiles:         purgeMaxFiles,
+			MaxEntries:       purgeMaxEntries,
+			Warn:             s.sweepWarn(s.cfg.Scratchpad.Root, user.ID),
 		})
 		if errors.Is(err, scratch.ErrNotFound) {
 			continue // no such directory yet — nothing to delete, not an error

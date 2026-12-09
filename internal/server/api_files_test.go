@@ -458,10 +458,32 @@ func TestInlineImageEndpointServesOnlyRasterArtifacts(t *testing.T) {
 	}
 }
 
+func TestArtifactListingWithoutExpiry(t *testing.T) {
+	cfg := scratchCfg(t)
+	cfg.Scratchpad.ArtifactTTL = -1
+	a := newAuthTest(t, cfg)
+	signupAs(a, "no-expiry@test.io", "gk-code-1")
+	uid := meID(a)
+	seedFile(t, cfg, uid, "artifacts/report.txt", []byte("report"))
+	items := listItems(t, a, "?kind=artifacts")
+	if len(items) != 1 {
+		t.Fatalf("listing = %v, want one artifact", items)
+	}
+	item := items[0].(map[string]any)
+	if _, exists := item["expires_at"]; exists {
+		t.Fatalf("non-expiring artifact must not advertise an expiry: %v", item)
+	}
+	resp := a.do(http.MethodDelete, "/api/v1/files?older_than=all&kind=artifacts", nil)
+	body := decodedBody(t, resp)
+	if resp.StatusCode != http.StatusOK || body["files_deleted"] != float64(1) {
+		t.Fatalf("manual deletion with expiry disabled: %d %v", resp.StatusCode, body)
+	}
+}
+
 // One physical walk per directory: kinds come from the directory, hidden
 // entries and special files never appear, folders are listed (even empty)
 // so they are manageable instead of litter, filters are the plural
-// directory names, and artifacts carry a computed expires_at.
+// directory names, and expiring artifacts carry a computed expires_at.
 func TestListKindsFiltersAndFolders(t *testing.T) {
 	cfg := scratchCfg(t)
 	a := newAuthTest(t, cfg)
@@ -616,6 +638,95 @@ func TestDeleteTree(t *testing.T) {
 // directory, empty kind sweeps all three. Age is mtime-based, the layout
 // dirs themselves survive every purge, and anything outside the active
 // view is untouched.
+func TestFilePurgeAllRemovesNestedDirectories(t *testing.T) {
+	for _, kind := range []string{"work", ""} {
+		name := kind
+		if name == "" {
+			name = "all-views"
+		}
+		t.Run(name, func(t *testing.T) {
+			cfg := scratchCfg(t)
+			a := newAuthTest(t, cfg)
+			signupAs(a, "nested-purge@test.io", "gk-code-1")
+			uid := meID(a)
+			root := filepath.Join(cfg.Scratchpad.Root, uid)
+			paths := []string{"work/decoded.bin", "work/x/xl/embeddings/pHUv.kh", "uploads/report.xlam", "artifacts/report.txt"}
+			for _, rel := range paths {
+				seedFile(t, cfg, uid, rel, []byte("data"))
+			}
+			// "All" must ignore timestamps, including future ones, on
+			// both files and folders. This also catches the old 1ns age rule.
+			future := time.Now().Add(24 * time.Hour)
+			for _, rel := range append(append([]string{}, paths...), "work/x", "work/x/xl", "work/x/xl/embeddings") {
+				if err := os.Chtimes(filepath.Join(root, filepath.FromSlash(rel)), future, future); err != nil {
+					t.Fatal(err)
+				}
+			}
+			resp := a.do(http.MethodDelete, "/api/v1/files?older_than=all&kind="+kind, nil)
+			body := decodedBody(t, resp)
+			wantFiles := 2
+			if kind == "" {
+				wantFiles = 4
+			}
+			if resp.StatusCode != http.StatusOK || body["files_deleted"] != float64(wantFiles) || body["dirs_deleted"] != float64(3) || body["capped"] != false {
+				t.Fatalf("all purge = %d %v, want %d files and 3 directories", resp.StatusCode, body, wantFiles)
+			}
+			entries, err := os.ReadDir(filepath.Join(root, "work"))
+			if err != nil || len(entries) != 0 {
+				t.Fatalf("work must survive empty: entries=%v error=%v", entries, err)
+			}
+			for _, dir := range []string{"uploads", "artifacts"} {
+				entries, err := os.ReadDir(filepath.Join(root, dir))
+				want := 1
+				if kind == "" {
+					want = 0
+				}
+				if err != nil || len(entries) != want {
+					t.Fatalf("%s: entries=%v error=%v, want %d remaining files", dir, entries, err, want)
+				}
+			}
+		})
+	}
+}
+
+func TestFilePurgeUsesOriginalDirectoryAge(t *testing.T) {
+	cfg := scratchCfg(t)
+	a := newAuthTest(t, cfg)
+	signupAs(a, "directory-age@test.io", "gk-code-1")
+	uid := meID(a)
+	root := filepath.Join(cfg.Scratchpad.Root, uid)
+	oldFiles := []string{"work/x/xl/embeddings/old.bin", "work/recent/old.txt", "work/mixed/old.txt", "uploads/old.txt"}
+	for _, rel := range append(append([]string{}, oldFiles...), "work/mixed/new.txt") {
+		seedFile(t, cfg, uid, rel, []byte("data"))
+	}
+	for _, rel := range []string{"work/old-empty", "work/new-empty"} {
+		if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(rel)), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := time.Now().Add(-48 * time.Hour)
+	for _, rel := range append(append([]string{}, oldFiles...), "work/x", "work/x/xl", "work/x/xl/embeddings", "work/mixed", "work/old-empty") {
+		if err := os.Chtimes(filepath.Join(root, filepath.FromSlash(rel)), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	resp := a.do(http.MethodDelete, "/api/v1/files?older_than=1d&kind=work", nil)
+	body := decodedBody(t, resp)
+	if resp.StatusCode != http.StatusOK || body["files_deleted"] != float64(3) || body["dirs_deleted"] != float64(4) {
+		t.Fatalf("age purge = %d %v, want 3 files and 4 directories", resp.StatusCode, body)
+	}
+	for _, rel := range []string{"work/x", "work/old-empty", "work/recent/old.txt", "work/mixed/old.txt"} {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); !os.IsNotExist(err) {
+			t.Errorf("%s should have been removed: %v", rel, err)
+		}
+	}
+	for _, rel := range []string{"work", "work/recent", "work/new-empty", "work/mixed", "work/mixed/new.txt", "uploads/old.txt"} {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
+			t.Errorf("%s should have been retained: %v", rel, err)
+		}
+	}
+}
+
 func TestFilePurgeByAge(t *testing.T) {
 	cfg := scratchCfg(t)
 	a := newAuthTest(t, cfg)
@@ -682,11 +793,8 @@ func TestFilePurgeByAge(t *testing.T) {
 		}
 	}
 
-	// "all" spares no file, but the layout dirs themselves are still not
-	// deletable, and the already-empty work/proj goes with it (DirMaxAge
-	// is floored to one nanosecond so the empty-dir rule stays live even
-	// for "all"; a dir emptied during THIS purge has its mtime bumped and
-	// ages for a later one).
+	// "all" removes every file and empty directory regardless of age,
+	// including the already-empty work/proj. Layout roots survive.
 	resp = a.do(http.MethodDelete, "/api/v1/files?older_than=all", nil)
 	body = decodedBody(t, resp)
 	if resp.StatusCode != http.StatusOK || body["files_deleted"] != float64(2) {

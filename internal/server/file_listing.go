@@ -131,7 +131,7 @@ func (s *Server) handleFileList(w http.ResponseWriter, r *http.Request) {
 			item["kind"], item["dir"], item["files"], item["files_capped"] = "dir", true, n, capped
 		} else {
 			item["size"], item["download_url"] = info.Size(), fileDownloadURL(entry.rel)
-			if strings.HasPrefix(entry.rel, "artifacts/") {
+			if strings.HasPrefix(entry.rel, "artifacts/") && s.artifactTTL() > 0 {
 				item["expires_at"] = info.ModTime().Add(s.artifactTTL()).UTC().Format(timeRFC3339)
 			}
 		}

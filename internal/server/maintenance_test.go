@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"mullsmith/internal/config"
 	"mullsmith/internal/id"
 	"mullsmith/internal/scratch"
 	"mullsmith/internal/store"
@@ -117,6 +118,45 @@ func TestRunMaintenanceImmediateTickAndAuthCleanup(t *testing.T) {
 // The sweep is pure mtime arithmetic now (disk-as-truth, spec §8): work/
 // ages at work_ttl, artifacts/ at artifact_ttl, uploads/ NEVER. Files at
 // any depth age on their own mtime — sweeping never reorganizes.
+func TestDisabledRetentionPreservesFilesAndDirectories(t *testing.T) {
+	for _, disabled := range []string{"work", "artifacts", "both"} {
+		t.Run(disabled, func(t *testing.T) {
+			s, root := maintServer(t)
+			uid := maintUser(t, s.store, root)
+			s.cfg.Scratchpad.WorkTTL = config.Duration(time.Hour)
+			s.cfg.Scratchpad.ArtifactTTL = config.Duration(time.Hour)
+			if disabled == "work" || disabled == "both" {
+				s.cfg.Scratchpad.WorkTTL = -1
+			}
+			if disabled == "artifacts" || disabled == "both" {
+				s.cfg.Scratchpad.ArtifactTTL = -1
+			}
+			for _, dir := range []string{"work", "artifacts"} {
+				file := filepath.Join(root, uid, dir, "old.txt")
+				empty := filepath.Join(root, uid, dir, "old-empty")
+				if err := os.WriteFile(file, []byte("keep when disabled"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Mkdir(empty, 0700); err != nil {
+					t.Fatal(err)
+				}
+				aged(t, file, 48*time.Hour)
+				aged(t, empty, 48*time.Hour)
+			}
+			s.sweepScratchpad(context.Background())
+			for _, dir := range []string{"work", "artifacts"} {
+				keep := disabled == dir || disabled == "both"
+				for _, name := range []string{"old.txt", "old-empty"} {
+					_, err := os.Stat(filepath.Join(root, uid, dir, name))
+					if keep && err != nil || !keep && !os.IsNotExist(err) {
+						t.Errorf("%s/%s: error=%v, want retained=%v", dir, name, err, keep)
+					}
+				}
+			}
+		})
+	}
+}
+
 func TestSweepTTLDirs(t *testing.T) {
 	s, root := maintServer(t)
 	uid := maintUser(t, s.store, root)

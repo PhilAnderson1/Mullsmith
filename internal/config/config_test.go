@@ -78,6 +78,9 @@ func TestLoadMinimalAndDefaults(t *testing.T) {
 	if cfg.Auth.Registration != "invite-only" {
 		t.Errorf("registration default = %q, want invite-only", cfg.Auth.Registration)
 	}
+	if cfg.Scratchpad.WorkTTL != Duration(168*time.Hour) || cfg.Scratchpad.ArtifactTTL != offDuration {
+		t.Errorf("retention defaults = work %v, artifacts %v, want 168h and disabled", cfg.Scratchpad.WorkTTL, cfg.Scratchpad.ArtifactTTL)
+	}
 	if cfg.Server.MaxBodyBytes != 1<<20 {
 		t.Errorf("max_body_bytes default = %d", cfg.Server.MaxBodyBytes)
 	}
@@ -500,6 +503,53 @@ func TestCapSyntax(t *testing.T) {
 // the flag is the bare -1 on every knob, durations included — "-1s" is
 // not a spelling of off, it is a typo. Absent means the default, which
 // for both knobs IS off, in the same sentinel spelling.
+func TestScratchpadRetentionSettings(t *testing.T) {
+	for _, key := range []string{"work_ttl", "artifact_ttl"} {
+		for _, tc := range []struct {
+			value string
+			want  Duration
+			bad   bool
+		}{
+			{"-1", offDuration, false},
+			{`"48h"`, Duration(48 * time.Hour), false},
+			{"0", 0, false},
+			{`"0s"`, 0, false},
+			{`"-1s"`, 0, true},
+			{`"-1ns"`, 0, true},
+			{"-2", 0, true},
+			{`"-1"`, 0, true},
+		} {
+			t.Run(key+"="+tc.value, func(t *testing.T) {
+				body := strings.Replace(minimalYAML, "scratchpad:\n", "scratchpad:\n  "+key+": "+tc.value+"\n", 1)
+				cfg, err := Load(writeCfg(t, body))
+				if tc.bad {
+					if err == nil {
+						t.Fatal("invalid retention value accepted")
+					}
+					return
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := cfg.Scratchpad.WorkTTL
+				if key == "artifact_ttl" {
+					got = cfg.Scratchpad.ArtifactTTL
+				}
+				want := tc.want
+				if want == 0 {
+					want = Duration(168 * time.Hour)
+					if key == "artifact_ttl" {
+						want = offDuration
+					}
+				}
+				if got != want {
+					t.Fatalf("retention = %v, want %v", got, want)
+				}
+			})
+		}
+	}
+}
+
 func TestOffSwitchesOutsideCaps(t *testing.T) {
 	at := func(extra string) error {
 		body := strings.Replace(minimalYAML, `  listen: "127.0.0.1:8090"`,
