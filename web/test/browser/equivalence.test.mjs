@@ -1283,21 +1283,43 @@ for (const mode of ["useful", "all"]) {
       await check();
       await reloadAndWait(page);
       await check();
-      if (mode === "useful") {
-        llm.queueScripts(
-          toolScript("share_missing", "files_share", { path: "work/missing.txt" }),
-          textScript("The file was missing."),
-        );
-        await sendChat(page, "share the missing file");
-        await waitIdle(page);
-        assert.equal(await page.locator('.tool-card.st-error').count(), 1);
-        await reloadAndWait(page);
-        assert.equal(await page.locator('.tool-card.st-error').count(), 1);
-        assert.equal(await page.locator('.artifact-dl').count(), 1);
-      }
+      llm.queueScripts(
+        toolScript("share_missing", "files_share", { path: "work/missing.txt" }),
+        textScript("The file was missing."),
+      );
+      await sendChat(page, "share the missing file");
+      await waitIdle(page);
+      assert.equal(await page.locator('.tool-card.st-error').count(), mode === "all" ? 1 : 0);
+      await reloadAndWait(page);
+      assert.equal(await page.locator('.tool-card.st-error').count(), mode === "all" ? 1 : 0);
+      assert.equal(await page.locator('.artifact-dl').count(), 1);
     } finally {
       await ctx.close();
       await sharingApp.stop();
     }
   });
 }
+
+test("useful mode hides refused calls and retains the terminal tool limit notice", { timeout: 120_000 }, async () => {
+  const quietApp = await startApp(llm.url, { repoRoot, binPath, toolCards: "useful" });
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  try {
+    await registerAndOpen(page, quietApp.base, `limit${++userSeq}@example.io`);
+    // The test server permits four tool rounds, then one recovery round.
+    llm.queueScripts(...Array.from({ length: 6 }, (_, i) =>
+      toolScript(`limit_${i}`, "fs_list", {})));
+    await sendChat(page, "keep listing files");
+    await waitIdle(page);
+    const check = async () => {
+      assert.equal(await page.locator(".tool-card.st-error").count(), 0);
+      assert.equal(await page.locator(".msg-status:visible").textContent(), "Tool call limit reached.");
+    };
+    await check();
+    await reloadAndWait(page);
+    await check();
+  } finally {
+    await ctx.close();
+    await quietApp.stop();
+  }
+});

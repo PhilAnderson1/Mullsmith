@@ -183,6 +183,10 @@ export function callFromStored(c) {
   };
 }
 
+export function hideToolCard(view, cardMode) {
+  return cardMode === "useful" && (view.status === "error" || (view.statusOnly && view.status === "ok"));
+}
+
 // paintCallOutcome renders a settled card — live tool_end and stored reload
 // arrive here through the same four lines, which is the whole point.
 export function paintCallOutcome(card, view, cardMode = "all") {
@@ -191,7 +195,7 @@ export function paintCallOutcome(card, view, cardMode = "all") {
   card.querySelector(".tool-state").textContent = toolStateLabel(view.status);
   const row = card.querySelector(".approval-row"); // answered: buttons expire
   if (row) row.remove();
-  if (cardMode === "useful" && view.statusOnly && view.status === "ok") {
+  if (hideToolCard(view, cardMode)) {
     card.remove();
     return;
   }
@@ -202,7 +206,7 @@ export function paintCallOutcome(card, view, cardMode = "all") {
 
 // buildCallCard is the reload path's whole card: node, args, outcome.
 export function buildCallCard(view, argsRaw, cardMode = "all") {
-  if (cardMode === "useful" && view.statusOnly && view.status === "ok") return null;
+  if (hideToolCard(view, cardMode)) return null;
   const card = toolCardNode(view.id, view.tool);
   card.classList.remove("st-running");
   paintToolArgs(card, argsRaw);

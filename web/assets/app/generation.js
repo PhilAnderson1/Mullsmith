@@ -2,7 +2,7 @@
 // navigation port owns identity; the view port owns thread DOM assembly.
 import { api, ApiError } from "/assets/app/api.js";
 import { streamChat } from "/assets/app/sse.js";
-import { toolCardNode, paintToolArgs, callFromEvent, paintCallOutcome, sharedFileFor, displayedImageFor } from "/assets/app/thread.js";
+import { toolCardNode, paintToolArgs, callFromEvent, paintCallOutcome, hideToolCard, sharedFileFor, displayedImageFor } from "/assets/app/thread.js";
 export function createGenerationController({
   navigation, view, getMeta, syncComposerButtons, toast, handleErr, applyTitle, showCtxFull, updateCtxMeter, promoteConversation
 }) {
@@ -126,7 +126,7 @@ export function createGenerationController({
             // The SAME projection a reload renders from tool_calls.display
             // (C7): one paintCallOutcome for both views.
             const view = callFromEvent(d);
-            const quiet = getMeta()?.tool_cards === "useful" && view.statusOnly && view.status === "ok";
+            const quiet = hideToolCard(view, getMeta()?.tool_cards);
             if (!c.card && !quiet) {
               const host = cardHost(st, d);
               if (host) {

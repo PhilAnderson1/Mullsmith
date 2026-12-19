@@ -488,9 +488,11 @@ restarts. Use an optional tool's `enabled` setting to disable it; `confirm` is
 not a disable switch.
 
 `tools.agent.tool_cards` accepts `useful` (the default) or `all`. `useful` hides
-successful status-only cards while retaining approvals, failures, search results,
-downloads, images and other structured results. Calls remain in conversation
-history and are still supplied to the model; this setting changes presentation only.
+successful status-only cards and individual tool failures while retaining approvals,
+denials, search results, downloads, images and other structured results.
+Generation-level errors, such as tool call limits, remain visible. Calls remain in
+conversation history and are still supplied to the model; this setting changes
+presentation only.
 
 Deletion defaults to `confirm`; code execution defaults to `auto` when enabled.
 Set `code_run: "confirm"` to review scripts before execution. Scripts can modify

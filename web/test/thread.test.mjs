@@ -163,8 +163,11 @@ test("useful mode hides successful status-only cards live and on reload", () => 
   assert.equal(buildCallCard(stored, "{}", "useful"), null);
   assert.equal(buildCallCard(stored, "{}", "all") !== null, true,
     "all mode reveals status-only history");
-  assert.equal(buildCallCard({ ...stored, status: "error" }, "{}", "useful") !== null, true,
-    "errors remain visible in useful mode");
+  assert.equal(buildCallCard({ ...stored, status: "error" }, "{}", "useful"), null);
+  assert.equal(buildCallCard({ ...stored, status: "error", statusOnly: false }, "{}", "useful"), null);
+  assert.equal(buildCallCard({ ...stored, status: "error" }, "{}", "all") !== null, true);
+  assert.equal(buildCallCard({ ...stored, status: "denied" }, "{}", "useful") !== null, true,
+    "denials remain visible in useful mode");
   const oldStored = callFromStored({
     id: "old-1", tool: event.tool, status: "ok",
     display: JSON.stringify({ summary: event.summary, data: null }),
